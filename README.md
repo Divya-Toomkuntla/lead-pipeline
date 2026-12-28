@@ -15,11 +15,12 @@ Python, FastAPI, SQLite, Google Gemini API, HubSpot CRM API
     venv\Scripts\python -m pip install -r requirements.txt
     set GEMINI_API_KEY=your_key
     set HUBSPOT_TOKEN=your_key
+    set WEBHOOK_SECRET=choose_a_secret
     venv\Scripts\python -m uvicorn main:app --reload
 
-Open http://127.0.0.1:8000/docs
+Open http://127.0.0.1:8000/docs, click Authorize and enter your WEBHOOK_SECRET.
 
 ## Next
-Deployment, webhook authentication and PostgreSQL.
+PostgreSQL, so data survives server restarts.
 
 Built with help from Claude.

@@ -1,3 +1,4 @@
+import hmac
 import json
 import logging
 import os
@@ -7,7 +8,8 @@ import urllib.error
 import urllib.request
 from contextlib import closing
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, HTTPException
+from fastapi.security import APIKeyHeader
 from pydantic import BaseModel, Field
 
 DB = "leads.db"
@@ -95,13 +97,23 @@ init_db()
 app = FastAPI(title="Lead Pipeline")
 
 
+secret_header = APIKeyHeader(name="X-Webhook-Secret", auto_error=False)
+
+
+def check_secret(secret: str = Depends(secret_header)):
+    """Blocks strangers. Every request is refused if WEBHOOK_SECRET is not set."""
+    expected = os.getenv("WEBHOOK_SECRET")
+    if not expected or not hmac.compare_digest((secret or "").encode(), expected.encode()):
+        raise HTTPException(401, "wrong or missing secret")
+
+
 class Lead(BaseModel):
     name: str = Field(min_length=1)
     email: str = Field(pattern=r"^\s*[^@\s]+@[^@\s]+\.[^@\s]+\s*$")
     company: str = Field(min_length=1)
 
 
-@app.post("/webhook/lead")
+@app.post("/webhook/lead", dependencies=[Depends(check_secret)])
 def receive_lead(lead: Lead):
     email = lead.email.strip().lower()
     with closing(sqlite3.connect(DB)) as con, con:
@@ -122,7 +134,7 @@ def receive_lead(lead: Lead):
     return {"status": "saved", "score": score, "hubspot": crm}
 
 
-@app.post("/retry")
+@app.post("/retry", dependencies=[Depends(check_secret)])
 def retry_failed():
     """Tries again for leads whose scoring or HubSpot sync did not finish."""
     with closing(sqlite3.connect(DB)) as con:
@@ -140,7 +152,7 @@ def retry_failed():
     return {"retried": len(rows)}
 
 
-@app.get("/leads")
+@app.get("/leads", dependencies=[Depends(check_secret)])
 def list_leads():
     with closing(sqlite3.connect(DB)) as con:
         con.row_factory = sqlite3.Row
