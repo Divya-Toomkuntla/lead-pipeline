@@ -1,0 +1,17 @@
+name: Daily retry
+on:
+  schedule:
+    - cron: "30 3 * * *"   # 9:00 AM India time
+  workflow_dispatch:
+permissions: {}
+jobs:
+  retry:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Retry unfinished leads
+        env:
+          SECRET: ${{ secrets.WEBHOOK_SECRET }}
+        run: |
+          curl --fail-with-body --max-time 180 --retry 5 --retry-delay 30 --retry-all-errors \
+            -X POST -H "X-Webhook-Secret: $SECRET" \
+            https://lead-pipeline-qpew.onrender.com/retry
